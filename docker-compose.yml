@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:18
+    container_name: cipoense-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      # No Postgres 18+ o volume é montado em /var/lib/postgresql (não mais em /data)
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  api:
+    build: .
+    container_name: adcipoense-api
+    restart: always
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      # Dentro da rede do compose o banco é acessado pelo nome do serviço
+      DB_HOST: db
+      DB_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pg_data:
